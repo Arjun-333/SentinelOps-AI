@@ -140,13 +140,12 @@ In Python 3.10, LangGraph's `get_config()` raises `RuntimeError` when called ins
   2. `restart_container` → `docker restart <target>` **only** if `<target>` is in `ALLOWLISTED_DOCKER_CONTAINERS`
   3. `manual_review` → no-op, escalates to human SRE
 - **Dry-Run Support:** Setting `"dry_run": true` validates the action path and records the approval audit log without mutating infrastructure.
-- **Post-Action SLO Verification (`verify_slo_recovery`):** Never trusts exit code `0` alone. After execution, it polls `/health` and Prometheus error-rate PromQL up to `VERIFY_RETRIES` times checking:
-  - HTTP `/health` returns `200 OK`
-  - Health latency ≤ `SLO_MAX_LATENCY_MS`
-  - `active_fault` is cleared (`"none"`)
-  - `db_pool_utilization` ≤ `SLO_MAX_DB_POOL_UTIL`
-  - Prometheus 5xx error rate ≤ `SLO_MAX_ERROR_RATE`
-  - Only if all pass does the incident become **`resolved`**; otherwise it becomes **`failed`**.
+- **Post-Action SLO Verification (`verify_slo_recovery`):** Never trusts exit code `0` alone and avoids false failures from Prometheus's trailing 1-minute error-rate window. Requires **2 consecutive passing checks** covering:
+  - HTTP `/health` returns `200 OK`, `active_fault == "none"`, `db_pool_utilization <= SLO_MAX_DB_POOL_UTIL`, latency ≤ `SLO_MAX_LATENCY_MS`
+  - Live synthetic probe `GET /api/pay` returns `200 OK` within `SLO_MAX_LATENCY_MS`
+  - Prometheus live gauges (when reachable): `up == 1` and `db_pool_in_use / max <= SLO_MAX_DB_POOL_UTIL`
+  - Prometheus monotonic 5xx counter delta: **`new_5xx_delta == 0.0`** between consecutive checks (while still logging `trailing_1m_error_rate_pct` for operator visibility)
+  - Only if all pass consecutively does the incident become **`resolved`**; otherwise it becomes **`failed`**.
 
 ### 3.8 Hybrid RAG Engine & Evaluation Harness (`backend/app/rag/hybrid.py` & `backend/evals/`)
 Combines lexical precision with semantic recall:
@@ -225,36 +224,36 @@ A React 19 + TypeScript + Tailwind CSS dashboard (single Cyber Obsidian theme wi
 
 ## 6. Recorded Live Verification Snapshots
 
-### A. Real Docker Lab End-to-End Run (`INC-B297604E`, `dry_run: false`)
-1. Injected real PostgreSQL pool leak via `POST http://localhost:8090/fault/db-leak` → `db_pool_in_use: 8/8`, `/api/pay` returned real **HTTP 503** (`psycopg2 PoolError`).
-2. Prometheus (`:9090`) scraped the spike and fired **`DemoServiceDbPoolExhausted`**.
-3. Webhook created `INC-B297604E`. Autonomous `gemini-2.5-flash` investigation executed **5/5 live tools OK**:
-   - `check_demo_health`: `OK` (`59.56ms`, HTTP 200)
-   - `inspect_container`: `OK` (`20.51ms`, `state=running restarts=0`)
-   - `query_container_logs`: `OK` (`20.0ms`, `50` real log lines)
-   - `get_recent_git_commits`: `OK` (`3.15ms`, `5` commits)
-   - `search_runbooks`: `OK` (`1544.9ms`, `hybrid-bm25-dense-rrf`)
-4. **Full per-node real token & cost accounting** (including tool-calling loop rounds):
-   - `detection`: `1,521.86ms` | `155` in / `114` out | `$0.000332`
-   - `investigate`: `5,062.05ms` | `5,415` in / `368` out | `$0.002545`
-   - `rca`: `1,604.64ms` | `1,009` in / `248` out | `$0.000923`
-   - `resolution`: `1,831.59ms` | `312` in / `478` out | `$0.001289`
-   - **Total:** `6,891` input tokens, `1,208` output tokens, **`$0.005087`** (~0.5¢ equiv. paid-tier cost; \$0 on Gemini free tier).
-5. Paused durably at **`awaiting_approval`** (`PM-658F5E52`) proposing `reset_demo_fault` on `sentinelops-demo-service`.
-6. **Live Approval (`dry_run: false`):** Executed real `POST /fault/reset` (`62.11ms`, HTTP 200) → **`released_connections: 8`**, `/health` immediately returned `db_pool_utilization: 0.0`, and `/api/pay` returned **`{"status":"paid"}`**.
-7. **Real SLO Verifier Catch:** Across 5 polls (~8.7s), `prometheus_error_rate_pct` fell `95.24% → 88.89% → 70.59%`, so `verify_slo_recovery()` **honestly marked the incident `failed`** rather than prematurely closing it — because Prometheus's trailing `rate(...[1m])` window still held pre-fix 503s! *(A real-world lesson in rolling-window SLO checks.)*
+### A. Full 7-Container Compose End-to-End Run (`INC-DFC77195`, `dry_run: false` → `resolved`)
+1. Started all 7 services (`backend`, `frontend`, `lab-postgres`, `demo-service`, `prometheus`, `alertmanager`, `traffic-gen`).
+2. Injected real PostgreSQL pool leak via `POST http://localhost:8090/fault/db-leak` → `8/8` connections held.
+3. **Prometheus → Alertmanager automatically delivered the webhook** into the containerized backend (`INC-DFC77195`, fingerprint `14963bf8c267c474` — zero manual webhook call).
+4. Autonomous `gemini-2.5-flash` investigation paused at `awaiting_approval` (`PM-49AA7C1D`), proposing `reset_demo_fault` on `sentinelops-demo-service`:
+   - `detection`: `1,469ms` · `153/113` tok · `$0.000328`
+   - `investigate`: `6,309ms` · `3,059/285` tok · `$0.001630`
+   - `rca`: `1,503ms` · `760/232` tok · `$0.000808`
+   - `resolution`: `2,282ms` · `293/427` tok · `$0.001155`
+   - **Total:** `4,265` input / `1,057` output tokens (`$0.003922` equiv. paid cost; \$0 on free tier).
+5. **Live Approval (`dry_run: false`):** Executed real `POST http://demo-service:8090/fault/reset` (`12.51ms`, HTTP 200) → **`released_connections: 8`**.
+6. **SLO Recovery Verifier (`recovered: true` → `status: resolved`):**
+   - Attempt 1: `pay_probe=200`, `db_pool_util=0.0`, `prom_pool_util=1.0` (stale scrape) → `passed: false`
+   - Attempt 2: `prom_pool_util=0.0`, `new_5xx_delta=4.0` (final pre-fix 503s scraped) → `passed: false`
+   - Attempt 3: `prom_pool_util=0.0`, `new_5xx_delta=0.0`, `pay_probe=200` (`trailing_1m=58.0%`) → `consecutive_passes: 1`
+   - Attempt 4: `prom_pool_util=0.0`, `new_5xx_delta=0.0`, `pay_probe=200` (`trailing_1m=55.77%`) → **`consecutive_passes: 2`, `status: resolved`**!
+7. **Post-run fix:** `INC-DFC77195` caught that Debian 13 (`python:3.11-slim`) splits the `docker` CLI binary out of `docker.io` into **`docker-cli`**. Rebuilt `backend/Dockerfile` with `docker-cli` and verified both `exec_inspect_container` and `exec_query_container_logs` succeed inside the container.
 
-### B. Dry-Run Verification (`INC-2F65B1FC`, `dry_run: true`)
-With lab containers stopped, tools honestly reported unreachable targets (`ok: False`), `get_recent_git_commits` succeeded (`3.47ms`), hybrid RAG succeeded (`733ms` cached), paused at `awaiting_approval` (`PM-B7830ADD`), dry-run approved → `resolved`, and auto-indexed postmortem into `runbooks`.
+### B. Earlier Pre-Fix Verification (`INC-B297604E` & `INC-2F65B1FC`)
+- `INC-B297604E` (local backend + Docker lab): first exposed the trailing `rate(...[1m])` window false failure (`95.24% → 70.59%`), motivating the counter-delta + synthetic-probe verifier upgrade.
+- `INC-2F65B1FC` (dry-run without lab): confirmed tools honestly report unreachable targets and auto-index resolved postmortems into `runbooks`.
 
-- **Automated Tests:** `11/11` backend tests passing + green CI workflow (`.github/workflows/ci.yml`).
-- **Frontend:** New **`LIVE HITL OPS`** tab (`frontend/src/components/LiveOpsPanel.tsx`) displays the real multi-incident queue, tool call evidence, per-node telemetry, Approve/Reject HITL gate, and real `/api/runs/metrics` strip. Hardcoded static CPU/RAM/cost stats were removed from `swarm-agent-network.tsx`.
+- **Automated Tests:** `12/12` backend tests passing (including trailing-1m recovery & ongoing-5xx failure tests) + green CI workflow (`.github/workflows/ci.yml`).
+- **Frontend:** **`LIVE HITL OPS`** tab (`frontend/src/components/LiveOpsPanel.tsx`) served on both `:5173` (dev) and `:8080` (Nginx Docker production build).
 
 ---
 
 ## 7. Known Limitations & Next Improvements
 
-1. **Prometheus `rate(...[1m])` trailing window on verification:** `verify_slo_recovery()` checks a 1-minute error-rate window immediately after executing a fix, so a quick recovery can temporarily fail verification until pre-fix 5xxs age out (switching to live `/api/pay` probe + shorter/post-fix window fixes this).
+1. **Alertmanager auto-resolution webhook:** Resolved webhooks close incidents by matching fingerprint (`resolve_by_fingerprint`); note that Prometheus/Alertmanager's `resolve_timeout` is separate from our immediate post-fix `verify_slo_recovery()` check.
 2. **SQLite single-node concurrency:** Ideal for local/single-worker deployments; multi-replica production would swap SQLite for **PostgreSQL + `pgvector`** and `AsyncPostgresSaver`.
 3. **Kubernetes vs. Docker:** The real lab runs on **Docker Compose** (no live Kubernetes cluster or `kubectl` executor — K8s appears only in runbook text and legacy simulator presets).
 4. **Corpus scale for evals:** 15 runbooks / 28 queries is a clean baseline — expanding to 100+ messy real-world postmortems would better stress the difference between lexical BM25 and dense/hybrid retrieval.

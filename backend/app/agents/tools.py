@@ -174,7 +174,7 @@ async def exec_inspect_container(container_name: str) -> Dict[str, Any]:
 async def exec_get_recent_git_commits(limit: int = 5) -> Dict[str, Any]:
     n = max(1, min(int(limit), 15))
     res = await _run_cmd(
-        ["git", "-C", str(Config.DEMO_REPO_PATH), "log", f"-n{n}", "--pretty=format:%h|%an|%ar|%s"]
+        ["git", "-c", "safe.directory=*", "-C", str(Config.DEMO_REPO_PATH), "log", f"-n{n}", "--pretty=format:%h|%an|%ar|%s"]
     )
     commits = []
     if res["ok"] and res["stdout"]:
@@ -203,7 +203,7 @@ async def exec_get_commit_diff(commit_sha: str) -> Dict[str, Any]:
             "error": "Invalid commit SHA format.",
             "data": None,
         }
-    res = await _run_cmd(["git", "-C", str(Config.DEMO_REPO_PATH), "show", "--stat", commit_sha.strip()])
+    res = await _run_cmd(["git", "-c", "safe.directory=*", "-C", str(Config.DEMO_REPO_PATH), "show", "--stat", commit_sha.strip()])
     return {
         "ok": res["ok"],
         "tool": "get_commit_diff",

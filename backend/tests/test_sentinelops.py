@@ -21,7 +21,7 @@ from app.agents.llm import ainvoke_structured, estimate_cost_usd  # noqa: E402
 from app.agents.schemas import DetectionOutput  # noqa: E402
 from app.agents.tools import exec_get_commit_diff, exec_query_container_logs  # noqa: E402
 from app.config import Config  # noqa: E402
-from app.executor import execute_allowlisted_action  # noqa: E402
+from app.executor import execute_allowlisted_action, verify_slo_recovery  # noqa: E402
 from app.main import app, simulator  # noqa: E402
 from app.rag.hybrid import search_runbooks  # noqa: E402
 from app.rag.vector_store import LocalVectorStore  # noqa: E402
@@ -268,6 +268,55 @@ class SentinelOpsBackendTests(unittest.TestCase):
         # Tools reject non-allowlisted container and invalid git SHA
         self.assertFalse(asyncio.run(exec_query_container_logs("nova_db"))["ok"])
         self.assertFalse(asyncio.run(exec_get_commit_diff("HEAD; rm -rf /"))["ok"])
+
+    def test_verify_slo_recovery_handles_trailing_1m_window(self):
+        # Trailing 1m error rate is still 85% from pre-fix 503s, but live /health, /api/pay,
+        # Prometheus gauges, and monotonic 5xx delta are clean across 2 consecutive checks.
+        healthy_resp = {
+            "ok": True,
+            "latency_ms": 20.0,
+            "data": {"active_fault": "none", "db_pool_utilization": 0.0},
+        }
+        pay_ok = {"ok": True, "status_code": 200, "latency_ms": 25.0}
+
+        async def fake_prom(query: str):
+            if "up{" in query:
+                return 1.0
+            if "db_pool_in_use" in query:
+                return 0.0
+            if "rate(" in query:
+                return 85.0  # stale trailing 1m errors from before fix
+            return 42.0  # monotonic 5xx counter stays flat -> delta = 0
+
+        with patch("app.executor.exec_check_demo_health", AsyncMock(return_value=healthy_resp)), \
+             patch("app.executor._probe_pay_endpoint", AsyncMock(return_value=pay_ok)), \
+             patch("app.executor._prom_scalar", side_effect=fake_prom):
+            res = asyncio.run(verify_slo_recovery(source="alertmanager", retries=4, interval_seconds=0.0))
+
+        self.assertTrue(res["recovered"])
+        self.assertEqual(res["attempts"], 2)
+        self.assertEqual(res["checks"][-1]["new_5xx_delta"], 0.0)
+        self.assertEqual(res["checks"][-1]["trailing_1m_error_rate_pct"], 85.0)
+
+        # If NEW 5xx errors keep incrementing, verifier MUST still report recovered=False
+        counter_vals = iter([42.0, 45.0, 49.0])
+
+        async def fake_prom_failing(query: str):
+            if "up{" in query:
+                return 1.0
+            if "db_pool_in_use" in query:
+                return 0.0
+            if "rate(" in query:
+                return 85.0
+            return next(counter_vals)
+
+        with patch("app.executor.exec_check_demo_health", AsyncMock(return_value=healthy_resp)), \
+             patch("app.executor._probe_pay_endpoint", AsyncMock(return_value=pay_ok)), \
+             patch("app.executor._prom_scalar", side_effect=fake_prom_failing):
+            res_fail = asyncio.run(verify_slo_recovery(source="alertmanager", retries=3, interval_seconds=0.0))
+
+        self.assertFalse(res_fail["recovered"])
+        self.assertGreater(res_fail["checks"][-1]["new_5xx_delta"], 0.0)
 
     def test_structured_llm_telemetry_with_mock(self):
         parsed_obj = DetectionOutput(

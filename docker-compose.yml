@@ -12,10 +12,12 @@ services:
       - SENTINELOPS_DB_PATH=/app/data/sentinelops.db
       - PROMETHEUS_URL=http://prometheus:9090
       - DEMO_SERVICE_URL=http://demo-service:8090
+      - DEMO_REPO_PATH=/repo
       - ALLOWLISTED_DOCKER_CONTAINERS=sentinelops-demo-service
     volumes:
       - sentinelops-data:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
+      - ./.git:/repo/.git:ro
     ports:
       - "8001:8000"
     depends_on:

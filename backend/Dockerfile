@@ -5,6 +5,13 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Install git and docker-cli (Debian 13 splits the client CLI out of docker.io)
+# so read-only diagnostic tools and the allowlisted restart_container executor
+# work when /var/run/docker.sock and .git are mounted.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git docker-cli \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
