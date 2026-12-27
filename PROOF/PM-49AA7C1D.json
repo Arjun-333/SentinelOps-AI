@@ -1,0 +1,59 @@
+{
+  "id": "PM-49AA7C1D",
+  "incident_id": "INC-DFC77195",
+  "incident_name": "DemoServiceDbPoolExhausted",
+  "service": "sentinelops-demo-service",
+  "severity": "CRITICAL",
+  "mode": "llm",
+  "model": "gemini-2.5-flash",
+  "confidence": 0.95,
+  "created_at": "2026-12-27T10:21:05.296006+00:00",
+  "detection_report": {
+    "anomalous_service": "sentinelops-demo-service",
+    "trigger_reason": "Database connection pool utilization exceeded 85% for 10s.",
+    "classification": "Resource Exhaustion"
+  },
+  "rca_report": {
+    "probable_cause": "Database connection pool exhaustion caused by a database leak in sentinelops-demo-service.",
+    "affected_files": [],
+    "triggering_commit": "c3ce24a",
+    "technical_details": "Tool output from check_demo_health explicitly shows active_fault set to db_leak, db_pool_in_use at 8 of 8, and db_pool_utilization at 1.0 (100%), matching runbook RUNBOOK_DB_LEAKS.",
+    "citations": [
+      "RUNBOOK_DB_LEAKS",
+      "check_demo_health"
+    ]
+  },
+  "retrieved_docs": [],
+  "remediation": "1. Reset the active database leak fault in the demo service using the dedicated reset endpoint or tool. 2. Verify that database pool utilization drops below 80%. 3. Monitor the application logs to ensure error rates return to normal.",
+  "postmortem_markdown": "# Incident Postmortem: INC-DFC77195\n\n| Metadata | Details |\n|---|---|\n| Incident ID | INC-DFC77195 |\n| Service | sentinelops-demo-service |\n| Root Cause | Database connection pool exhaustion due to a db_leak fault |\n| Triggering Commit | c3ce24a |\n\n## Root Cause Analysis\nTool output from check_demo_health explicitly shows active_fault set to db_leak, db_pool_in_use at 8 of 8, and db_pool_utilization at 1.0 (100%), matching runbook RUNBOOK_DB_LEAKS.\n\n## Citations\n- RUNBOOK_DB_LEAKS\n- check_demo_health\n\n## Prevention\nImplement stricter automated connection management and add alerting for connection pool utilization above 80%.",
+  "conversations": [
+    {
+      "agent": "Monitoring Agent",
+      "message": "The alert indicates that the demo-service is experiencing database connection pool exhaustion, having crossed the 85% utilization threshold. Given the critical severity declared in the alert telemetry, immediate intervention is required to prevent total service degradation and connection drops.",
+      "timestamp": "10:20:55",
+      "mode": "llm"
+    },
+    {
+      "agent": "Investigation Tools",
+      "message": "Executed 5 read-only diagnostic call(s):\n- `check_demo_health`: OK (20.75ms) HTTP 200 (20.75ms)\n- `query_prometheus`: OK (8.34ms) 0 series returned from Prometheus\n- `query_container_logs`: ERR (0.66ms) failed: Binary not found: docker\n- `get_recent_git_commits`: OK (4.77ms) 5 recent commit(s)\n- `search_runbooks`: OK (2251.38ms) 3 runbook(s) via hybrid-bm25-dense-rrf",
+      "timestamp": "10:21:01",
+      "mode": "llm-tools"
+    },
+    {
+      "agent": "Root Cause Analysis Agent",
+      "message": "The health check tool explicitly reports an active fault of db_leak with database connection pool utilization at 100%. This directly matches the symptoms described in the runbook for connection pool exhaustion. Recent commits also show active development on the service features.",
+      "timestamp": "10:21:02",
+      "mode": "llm"
+    },
+    {
+      "agent": "Postmortem & Resolution Agent",
+      "message": "Postmortem compiled. Proposed action awaiting operator approval: `reset_demo_fault` on `sentinelops-demo-service`.\n1. Reset the active database leak fault in the demo service using the dedicated reset endpoint or tool. 2. Verify that database pool utilization drops below 80%. 3. Monitor the application logs to ensure error rates return to normal.",
+      "timestamp": "10:21:05",
+      "mode": "llm"
+    }
+  ],
+  "ssh_commands": [
+    "curl -s http://localhost:8080/health",
+    "docker restart sentinelops-demo-service"
+  ]
+}

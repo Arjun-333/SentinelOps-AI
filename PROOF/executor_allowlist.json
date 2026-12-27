@@ -1,0 +1,17 @@
+{
+  "allowed_actions": [
+    "reset_demo_fault",
+    "restart_container",
+    "manual_review"
+  ],
+  "allowlisted_docker_containers": [
+    "sentinelops-demo-service"
+  ],
+  "demo_service_url": "http://demo-service:8090",
+  "prometheus_url": "http://prometheus:9090",
+  "slo_thresholds": {
+    "max_latency_ms": 500.0,
+    "max_error_rate_pct": 5.0,
+    "max_db_pool_util": 0.85
+  }
+}

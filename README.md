@@ -133,7 +133,7 @@ Injected a real PostgreSQL connection pool leak (`POST :8090/fault/db-leak` → 
 - **`gemini-2.5-flash` ran live investigation** (reading `/health`, Prometheus, git commits via read-only `.git` mount, and `hybrid-bm25-dense-rrf` runbooks; `docker-cli` fixed & verified inside backend container for `docker logs`/`inspect`).
 - **Real token/cost total (all 4 LLM nodes including tool loop):** `4,265` input / `1,057` output tokens, **`$0.003922`** equiv. paid cost (\$0 on Gemini free tier).
 - **Live approved fix (`dry_run: false`)** called `POST /fault/reset` (`12.51ms`, HTTP 200) → **`released_connections: 8`**, `/health` pool `0.0`, `/api/pay` **`{"status":"paid"}`**.
-- **Upgraded SLO Verifier (`verify_slo_recovery`):** Returned **`recovered: true` / `status: resolved`** after **2 consecutive clean checks** (live `/health`, live `/api/pay` HTTP 200, Prometheus `up == 1` & `pool == 0`, and `new_5xx_delta == 0.0` — even while `trailing_1m_error_rate_pct` was still `55.77%` from pre-fix 503s). See [DPR.md](DPR.md) for full details.
+- **Upgraded SLO Verifier (`verify_slo_recovery`):** Returned **`recovered: true` / `status: resolved`** after **2 consecutive clean checks** (live `/health`, live `/api/pay` HTTP 200, Prometheus `up == 1` & `pool == 0`, and `new_5xx_delta == 0.0` — even while `trailing_1m_error_rate_pct` was still `55.77%` from pre-fix 503s). See **[PROOF/](PROOF/)** for raw exported evidence and [DPR.md](DPR.md) for full details.
 
 ## Retrieval Evaluation Results
 

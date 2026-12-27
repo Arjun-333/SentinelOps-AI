@@ -1,0 +1,8 @@
+NAME                           IMAGE                        COMMAND                  SERVICE        CREATED              STATUS                        PORTS
+sentinelops-demo-service       sentinelopsai-demo-service   "uvicorn main:app --…"   demo-service   About a minute ago   Up About a minute             0.0.0.0:8090->8090/tcp, [::]:8090->8090/tcp
+sentinelopsai-alertmanager-1   prom/alertmanager:v0.27.0    "/bin/alertmanager -…"   alertmanager   5 minutes ago        Up 5 minutes                  0.0.0.0:9093->9093/tcp, [::]:9093->9093/tcp
+sentinelopsai-backend-1        sentinelopsai-backend        "uvicorn app.main:ap…"   backend        About a minute ago   Up About a minute (healthy)   0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp
+sentinelopsai-frontend-1       sentinelopsai-frontend       "/docker-entrypoint.…"   frontend       5 minutes ago        Up 5 minutes                  0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+sentinelopsai-lab-postgres-1   postgres:15-alpine           "docker-entrypoint.s…"   lab-postgres   14 minutes ago       Up 14 minutes (healthy)       0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp
+sentinelopsai-prometheus-1     prom/prometheus:v2.55.1      "/bin/prometheus --c…"   prometheus     14 minutes ago       Up 13 minutes                 0.0.0.0:9090->9090/tcp, [::]:9090->9090/tcp
+sentinelopsai-traffic-gen-1    curlimages/curl:8.10.1       "/entrypoint.sh sh -…"   traffic-gen    14 minutes ago       Up 13 minutes                 

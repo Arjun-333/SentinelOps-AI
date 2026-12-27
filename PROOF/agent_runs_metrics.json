@@ -1,0 +1,83 @@
+{
+  "total_node_runs": 6,
+  "llm_runs": 4,
+  "fallback_runs": 0,
+  "error_runs": 0,
+  "total_input_tokens": 4265,
+  "total_output_tokens": 1057,
+  "total_cost_usd": 0.003922,
+  "avg_latency_ms": 2966.1,
+  "by_node": [
+    {
+      "node_name": "detection",
+      "runs": 1,
+      "avg_latency_ms": 1469.14,
+      "input_tokens": 153,
+      "output_tokens": 113,
+      "total_cost_usd": 0.000328
+    },
+    {
+      "node_name": "execute",
+      "runs": 1,
+      "avg_latency_ms": 12.51,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_cost_usd": 0.0
+    },
+    {
+      "node_name": "investigate",
+      "runs": 1,
+      "avg_latency_ms": 6308.97,
+      "input_tokens": 3059,
+      "output_tokens": 285,
+      "total_cost_usd": 0.00163
+    },
+    {
+      "node_name": "rca",
+      "runs": 1,
+      "avg_latency_ms": 1503.18,
+      "input_tokens": 760,
+      "output_tokens": 232,
+      "total_cost_usd": 0.000808
+    },
+    {
+      "node_name": "resolution",
+      "runs": 1,
+      "avg_latency_ms": 2281.74,
+      "input_tokens": 293,
+      "output_tokens": 427,
+      "total_cost_usd": 0.001155
+    },
+    {
+      "node_name": "verify",
+      "runs": 1,
+      "avg_latency_ms": 6221.06,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_cost_usd": 0.0
+    }
+  ],
+  "by_model": [
+    {
+      "model": "gemini-2.5-flash",
+      "runs": 4,
+      "input_tokens": 4265,
+      "output_tokens": 1057,
+      "total_cost_usd": 0.003922
+    },
+    {
+      "model": "live",
+      "runs": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_cost_usd": 0.0
+    },
+    {
+      "model": "reset_demo_fault",
+      "runs": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_cost_usd": 0.0
+    }
+  ]
+}

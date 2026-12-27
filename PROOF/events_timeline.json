@@ -1,0 +1,50 @@
+[
+  {
+    "id": 6,
+    "event_type": "alertmanager_resolved",
+    "incident_id": "INC-6054E02C",
+    "service": "sentinelops-demo-service",
+    "message": "Alertmanager resolved DemoServiceHighErrorRate (cc9bb680).",
+    "created_at": "2026-12-27T10:21:43.290531+00:00"
+  },
+  {
+    "id": 5,
+    "event_type": "incident_resolved",
+    "incident_id": "INC-DFC77195",
+    "service": "sentinelops-demo-service",
+    "message": "Approved by arjun (live) -> resolved",
+    "created_at": "2026-12-27T10:21:11.611921+00:00"
+  },
+  {
+    "id": 4,
+    "event_type": "alertmanager_resolved",
+    "incident_id": "INC-DFC77195",
+    "service": "sentinelops-demo-service",
+    "message": "Alertmanager resolved DemoServiceDbPoolExhausted (14963bf8).",
+    "created_at": "2026-12-27T10:21:08.299105+00:00"
+  },
+  {
+    "id": 3,
+    "event_type": "awaiting_approval",
+    "incident_id": "INC-DFC77195",
+    "service": "sentinelops-demo-service",
+    "message": "Investigation paused at HITL gate (next=('execute',)); proposed action=reset_demo_fault (postmortem=PM-49AA7C1D).",
+    "created_at": "2026-12-27T10:21:05.308669+00:00"
+  },
+  {
+    "id": 2,
+    "event_type": "alertmanager_firing",
+    "incident_id": "INC-6054E02C",
+    "service": "sentinelops-demo-service",
+    "message": "Created incident INC-6054E02C from Alertmanager alert 'DemoServiceHighErrorRate'.",
+    "created_at": "2026-12-27T10:20:59.503302+00:00"
+  },
+  {
+    "id": 1,
+    "event_type": "alertmanager_firing",
+    "incident_id": "INC-DFC77195",
+    "service": "sentinelops-demo-service",
+    "message": "Created incident INC-DFC77195 from Alertmanager alert 'DemoServiceDbPoolExhausted'.",
+    "created_at": "2026-12-27T10:20:53.300503+00:00"
+  }
+]

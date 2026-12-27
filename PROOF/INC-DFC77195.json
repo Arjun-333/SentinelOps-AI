@@ -1,0 +1,377 @@
+{
+  "id": "INC-DFC77195",
+  "fingerprint": "14963bf8c267c474",
+  "source": "alertmanager",
+  "title": "DemoServiceDbPoolExhausted",
+  "service": "sentinelops-demo-service",
+  "severity": "CRITICAL",
+  "status": "resolved",
+  "description": "demo-service DB connection pool utilization exceeded 85% for 10s.",
+  "alert_count": 1,
+  "thread_id": "thr-inc-dfc77195",
+  "postmortem_id": "PM-49AA7C1D",
+  "resolution_note": "Full Docker Compose end-to-end live approval",
+  "created_at": "2026-12-27T10:20:53.293461+00:00",
+  "updated_at": "2026-12-27T10:21:11.602528+00:00",
+  "resolved_at": "2026-12-27T10:21:11Z",
+  "labels": {
+    "alertname": "DemoServiceDbPoolExhausted",
+    "instance": "demo-service:8090",
+    "job": "sentinelops-demo-service",
+    "service": "sentinelops-demo-service",
+    "severity": "critical"
+  },
+  "annotations": {
+    "description": "demo-service DB connection pool utilization exceeded 85% for 10s.",
+    "summary": "PostgreSQL connection pool exhausted on demo-service"
+  },
+  "metrics": {},
+  "logs": [],
+  "detection_report": {
+    "anomalous_service": "sentinelops-demo-service",
+    "trigger_reason": "Database connection pool utilization exceeded 85% for 10s.",
+    "classification": "Resource Exhaustion"
+  },
+  "rca_report": {
+    "probable_cause": "Database connection pool exhaustion caused by a database leak in sentinelops-demo-service.",
+    "affected_files": [],
+    "triggering_commit": "c3ce24a",
+    "technical_details": "Tool output from check_demo_health explicitly shows active_fault set to db_leak, db_pool_in_use at 8 of 8, and db_pool_utilization at 1.0 (100%), matching runbook RUNBOOK_DB_LEAKS.",
+    "citations": [
+      "RUNBOOK_DB_LEAKS",
+      "check_demo_health"
+    ]
+  },
+  "retrieved_docs": [],
+  "proposed_action": {
+    "action_type": "reset_demo_fault",
+    "target": "sentinelops-demo-service",
+    "rationale": "The active fault is set to db_leak, which exhausts the connection pool and requires a reset to clear leaked connections.",
+    "expected_outcome": "Database pool utilization drops to 0% and health checks pass successfully.",
+    "rollback_plan": "If the fault reset fails, restart the sentinelops-demo-service container."
+  },
+  "tool_calls": [
+    {
+      "ok": true,
+      "tool": "check_demo_health",
+      "args": {
+        "url": "http://demo-service:8090/health"
+      },
+      "latency_ms": 20.75,
+      "status_code": 200,
+      "data": {
+        "status": "degraded",
+        "service": "sentinelops-demo-service",
+        "active_fault": "db_leak",
+        "db_pool_in_use": 8,
+        "db_pool_max": 8,
+        "db_pool_utilization": 1.0,
+        "latency_injection_ms": 0,
+        "error_storm": false,
+        "leaked_memory_mb": 0.0,
+        "postgres_connected": true
+      },
+      "summary": "HTTP 200 (20.75ms)"
+    },
+    {
+      "ok": true,
+      "tool": "query_prometheus",
+      "args": {
+        "promql": "demo_db_pool_utilization"
+      },
+      "latency_ms": 8.34,
+      "data": [],
+      "summary": "0 series returned from Prometheus"
+    },
+    {
+      "ok": false,
+      "tool": "query_container_logs",
+      "args": {
+        "container_name": "sentinelops-demo-service",
+        "tail": 50
+      },
+      "latency_ms": 0.66,
+      "data": [
+        "Binary not found: docker"
+      ],
+      "error": "Binary not found: docker",
+      "summary": "failed: Binary not found: docker"
+    },
+    {
+      "ok": true,
+      "tool": "get_recent_git_commits",
+      "args": {
+        "limit": 5
+      },
+      "latency_ms": 4.77,
+      "data": [
+        {
+          "sha": "c3ce24a",
+          "author": "Arjun-333",
+          "when": "8 minutes ago",
+          "message": "feat: LIVE HITL OPS panel, investigate token accounting, real Docker lab trace & updated docs"
+        },
+        {
+          "sha": "de124d0",
+          "author": "Arjun-333",
+          "when": "16 minutes ago",
+          "message": "feat: real async LangGraph backend, HITL approval, hybrid RAG, evals, and observability lab"
+        },
+        {
+          "sha": "cadbbf0",
+          "author": "Arjun-333",
+          "when": "7 months ago",
+          "message": "feat: custom incident configurator, live sparklines, sre terminal simulation, and speech loop fix"
+        },
+        {
+          "sha": "99f33f9",
+          "author": "Arjun-333",
+          "when": "7 months ago",
+          "message": "feat: add keyboard text entry box and user-friendly error logs in SRE voice card"
+        },
+        {
+          "sha": "5ff0037",
+          "author": "Arjun-333",
+          "when": "7 months ago",
+          "message": "feat: align SpeechRecognition language parameter with browser locale and implement fuzzy homophone word matching"
+        }
+      ],
+      "error": null,
+      "summary": "5 recent commit(s)"
+    },
+    {
+      "ok": true,
+      "tool": "search_runbooks",
+      "args": {
+        "query": "db pool exhaust leak",
+        "k": 3
+      },
+      "latency_ms": 2251.38,
+      "mode": "hybrid-bm25-dense-rrf",
+      "data": [
+        {
+          "id": "RUNBOOK_DB_LEAKS",
+          "title": "SRE Troubleshooting Guide: Connection Pool Exhaustion and Leaks",
+          "score": 1.0,
+          "content": "Database connection exhaustion manifests as HikariPool timeouts, psycopg2 PoolError connection pool exhausted, ConnectionTimeoutErrors, or PostgreSQL FATAL: remaining connection slots are reserved. This occurs when applications acquire connections from a pool without releasing them back. Always wrap allocations in try/finally or Python context managers (with pool.get_connection() as conn:). For im"
+        },
+        {
+          "id": "HISTORICAL_INCIDENT_892",
+          "title": "Incident #892 Postmortem: Payment Gateway Threadpool Leak",
+          "score": 0.9839,
+          "content": "Outage Summary: The payment-service crashed under high load, returning 504 gateway errors. Investigation revealed HikariPool-1 was starved. Root Cause: Commit a8e92c introduced a concurrent payment executor. Connections were requested inside the thread scope but weren't closed because the handler caught an exception and bypassed conn.close(). Fix: Wrapped the thread context in a try/finally block "
+        },
+        {
+          "id": "HISTORICAL_INCIDENT_412",
+          "title": "Incident #412 Postmortem: Session Storage Auth OOM",
+          "score": 0.9683,
+          "content": "Outage Summary: Auth-service crashed repeatedly due to V8 process out of memory. Root Cause: Local caching of JWT keys inside a global object mapped tokens indefinitely. Fix: Swapped the local caching scheme for Redis key storage with a 1-hour active TTL expiration."
+        }
+      ],
+      "summary": "3 runbook(s) via hybrid-bm25-dense-rrf"
+    }
+  ],
+  "node_telemetry": [
+    {
+      "node_name": "detection",
+      "mode": "llm",
+      "model": "gemini-2.5-flash",
+      "latency_ms": 1469.14,
+      "input_tokens": 153,
+      "output_tokens": 113,
+      "est_cost_usd": 0.0003284,
+      "status": "ok",
+      "error": null
+    },
+    {
+      "node_name": "investigate",
+      "mode": "llm",
+      "model": "gemini-2.5-flash",
+      "latency_ms": 6308.97,
+      "input_tokens": 3059,
+      "output_tokens": 285,
+      "est_cost_usd": 0.0016302,
+      "status": "ok",
+      "error": null
+    },
+    {
+      "node_name": "rca",
+      "mode": "llm",
+      "model": "gemini-2.5-flash",
+      "latency_ms": 1503.18,
+      "input_tokens": 760,
+      "output_tokens": 232,
+      "est_cost_usd": 0.000808,
+      "status": "ok",
+      "error": null
+    },
+    {
+      "node_name": "resolution",
+      "mode": "llm",
+      "model": "gemini-2.5-flash",
+      "latency_ms": 2281.74,
+      "input_tokens": 293,
+      "output_tokens": 427,
+      "est_cost_usd": 0.0011554,
+      "status": "ok",
+      "error": null
+    },
+    {
+      "node_name": "execute",
+      "mode": "tool",
+      "model": "reset_demo_fault",
+      "latency_ms": 12.51,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "est_cost_usd": 0.0,
+      "status": "ok",
+      "error": null
+    },
+    {
+      "node_name": "verify",
+      "mode": "tool",
+      "model": "live",
+      "latency_ms": 6221.06,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "est_cost_usd": 0.0,
+      "status": "ok",
+      "error": null
+    }
+  ],
+  "execution": {
+    "ok": true,
+    "dry_run": false,
+    "action_type": "reset_demo_fault",
+    "target": "sentinelops-demo-service",
+    "executed_at": "2026-12-27T10:21:05.342509+00:00",
+    "latency_ms": 12.51,
+    "status_code": 200,
+    "detail": "{\"status\":\"reset\",\"released_connections\":8,\"active_fault\":\"none\"}"
+  },
+  "verification": {
+    "recovered": true,
+    "mode": "live",
+    "attempts": 4,
+    "required_consecutive_passes": 2,
+    "checked_at": "2026-12-27T10:21:11.589237+00:00",
+    "checks": [
+      {
+        "attempt": 1,
+        "health_ok": true,
+        "health_latency_ms": 48.55,
+        "active_fault": "none",
+        "db_pool_utilization": 0.0,
+        "pay_probe_status": 200,
+        "pay_probe_latency_ms": 42.7,
+        "prom_up": 1.0,
+        "prom_pool_utilization": 1.0,
+        "new_5xx_delta": null,
+        "trailing_1m_error_rate_pct": 51.02,
+        "consecutive_passes": 0,
+        "passed": false
+      },
+      {
+        "attempt": 2,
+        "health_ok": true,
+        "health_latency_ms": 55.96,
+        "active_fault": "none",
+        "db_pool_utilization": 0.0,
+        "pay_probe_status": 200,
+        "pay_probe_latency_ms": 46.55,
+        "prom_up": 1.0,
+        "prom_pool_utilization": 0.0,
+        "new_5xx_delta": 4.0,
+        "trailing_1m_error_rate_pct": 58.0,
+        "consecutive_passes": 0,
+        "passed": false
+      },
+      {
+        "attempt": 3,
+        "health_ok": true,
+        "health_latency_ms": 53.2,
+        "active_fault": "none",
+        "db_pool_utilization": 0.0,
+        "pay_probe_status": 200,
+        "pay_probe_latency_ms": 42.04,
+        "prom_up": 1.0,
+        "prom_pool_utilization": 0.0,
+        "new_5xx_delta": 0.0,
+        "trailing_1m_error_rate_pct": 58.0,
+        "consecutive_passes": 1,
+        "passed": true
+      },
+      {
+        "attempt": 4,
+        "health_ok": true,
+        "health_latency_ms": 56.14,
+        "active_fault": "none",
+        "db_pool_utilization": 0.0,
+        "pay_probe_status": 200,
+        "pay_probe_latency_ms": 43.31,
+        "prom_up": 1.0,
+        "prom_pool_utilization": 0.0,
+        "new_5xx_delta": 0.0,
+        "trailing_1m_error_rate_pct": 55.77,
+        "consecutive_passes": 2,
+        "passed": true
+      }
+    ]
+  },
+  "conversations": [
+    {
+      "agent": "Monitoring Agent",
+      "message": "The alert indicates that the demo-service is experiencing database connection pool exhaustion, having crossed the 85% utilization threshold. Given the critical severity declared in the alert telemetry, immediate intervention is required to prevent total service degradation and connection drops.",
+      "timestamp": "10:20:55",
+      "mode": "llm"
+    },
+    {
+      "agent": "Investigation Tools",
+      "message": "Executed 5 read-only diagnostic call(s):\n- `check_demo_health`: OK (20.75ms) HTTP 200 (20.75ms)\n- `query_prometheus`: OK (8.34ms) 0 series returned from Prometheus\n- `query_container_logs`: ERR (0.66ms) failed: Binary not found: docker\n- `get_recent_git_commits`: OK (4.77ms) 5 recent commit(s)\n- `search_runbooks`: OK (2251.38ms) 3 runbook(s) via hybrid-bm25-dense-rrf",
+      "timestamp": "10:21:01",
+      "mode": "llm-tools"
+    },
+    {
+      "agent": "Root Cause Analysis Agent",
+      "message": "The health check tool explicitly reports an active fault of db_leak with database connection pool utilization at 100%. This directly matches the symptoms described in the runbook for connection pool exhaustion. Recent commits also show active development on the service features.",
+      "timestamp": "10:21:02",
+      "mode": "llm"
+    },
+    {
+      "agent": "Postmortem & Resolution Agent",
+      "message": "Postmortem compiled. Proposed action awaiting operator approval: `reset_demo_fault` on `sentinelops-demo-service`.\n1. Reset the active database leak fault in the demo service using the dedicated reset endpoint or tool. 2. Verify that database pool utilization drops below 80%. 3. Monitor the application logs to ensure error rates return to normal.",
+      "timestamp": "10:21:05",
+      "mode": "llm"
+    },
+    {
+      "agent": "Remediation Executor",
+      "message": "[OK] reset_demo_fault(sentinelops-demo-service): {\"status\":\"reset\",\"released_connections\":8,\"active_fault\":\"none\"}",
+      "timestamp": "10:21:05",
+      "mode": "executor"
+    },
+    {
+      "agent": "SLO Verifier",
+      "message": "Post-action verification: RECOVERED (live).",
+      "timestamp": "10:21:11",
+      "mode": "verifier"
+    }
+  ],
+  "remediation": "1. Reset the active database leak fault in the demo service using the dedicated reset endpoint or tool. 2. Verify that database pool utilization drops below 80%. 3. Monitor the application logs to ensure error rates return to normal.",
+  "approvals": [
+    {
+      "id": 1,
+      "decision": "approved",
+      "operator": "arjun",
+      "comment": "Full Docker Compose end-to-end live approval",
+      "dry_run": false,
+      "action": {
+        "action_type": "reset_demo_fault",
+        "target": "sentinelops-demo-service",
+        "rationale": "The active fault is set to db_leak, which exhausts the connection pool and requires a reset to clear leaked connections.",
+        "expected_outcome": "Database pool utilization drops to 0% and health checks pass successfully.",
+        "rollback_plan": "If the fault reset fails, restart the sentinelops-demo-service container."
+      },
+      "created_at": "2026-12-27T10:21:05.319458+00:00"
+    }
+  ]
+}
