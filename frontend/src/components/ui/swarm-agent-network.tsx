@@ -354,27 +354,21 @@ export const SwarmAgentNetwork: React.FC<{ isThreat?: boolean; activeAgentName?:
             {activeNode.details}
           </p>
 
-          <div className="grid grid-cols-2 gap-2 text-[10.5px] mt-1">
-            <div className="bg-white/[0.01] border border-white/[0.02] p-1.5 rounded-lg">
-              <span className="text-gray-500 block text-[8px] uppercase">Node CPU Load</span>
-              <strong className="text-white block font-bold text-[11px] mt-0.5">{activeNode.cpu}</strong>
-            </div>
-            <div className="bg-white/[0.01] border border-white/[0.02] p-1.5 rounded-lg">
-              <span className="text-gray-500 block text-[8px] uppercase">Memory Allocated</span>
-              <strong className="text-white block font-bold text-[11px] mt-0.5">{activeNode.memory}</strong>
-            </div>
+          <div className="bg-white/[0.01] border border-white/[0.03] p-2 rounded-lg text-[10px] text-gray-400">
+            Live per-node latency, tokens, and USD cost are recorded in SQLite — view them in the{" "}
+            <strong className="text-cyber-green">LIVE HITL OPS</strong> tab or <code className="text-white">/api/runs/metrics</code>.
           </div>
 
-          {/* Prompt Template & LLMOps stats */}
+          {/* Prompt Template & Architecture Specs */}
           <div className="border-t border-white/[0.04] pt-2 mt-2 flex flex-col gap-2">
             <div className="flex justify-between items-center text-[10px]">
-              <span className="text-gray-500 uppercase flex items-center gap-1"><Shield className="h-3 w-3 text-cyber-blue" /> MODEL ENGINE</span>
-              <span className="text-white font-bold bg-white/[0.04] px-1.5 py-0.5 rounded text-[9px]">{activeNode.model}</span>
+              <span className="text-gray-500 uppercase flex items-center gap-1"><Shield className="h-3 w-3 text-cyber-blue" /> COMPONENT</span>
+              <span className="text-white font-bold bg-white/[0.04] px-1.5 py-0.5 rounded text-[9px]">{activeNode.role.split("&")[0].trim()}</span>
             </div>
 
             <div className="flex justify-between items-center text-[10px]">
-              <span className="text-gray-500 uppercase flex items-center gap-1"><BarChart2 className="h-3 w-3 text-cyber-green" /> TOKENS / COST</span>
-              <span className="text-cyber-green font-bold text-[9px]">{activeNode.estCost}</span>
+              <span className="text-gray-500 uppercase flex items-center gap-1"><BarChart2 className="h-3 w-3 text-cyber-green" /> TELEMETRY</span>
+              <span className="text-gray-400 font-mono text-[9px]">See LIVE HITL OPS</span>
             </div>
 
             <div className="bg-black/85 p-2 rounded-lg border border-white/[0.04] flex flex-col gap-1">

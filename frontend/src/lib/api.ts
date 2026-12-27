@@ -1,9 +1,12 @@
 import type {
+  AgentRunMetrics,
   HealthInfo,
   IncidentScenario,
   Metric,
   PostmortemDetail,
   PostmortemSummary,
+  QueuedIncident,
+  QueuedIncidentDetail,
   RagSearchResult,
   Runbook,
   SimulatorStatus,
@@ -37,6 +40,58 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   getHealth: () => request<HealthInfo>("/api/health"),
 
+  // Real v3 multi-incident queue, HITL & telemetry endpoints
+  listIncidentQueue: (status?: string) =>
+    request<QueuedIncident[]>(`/api/incidents/active${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+
+  getIncidentDetail: (incidentId: string) =>
+    request<QueuedIncidentDetail>(`/api/incidents/active/${encodeURIComponent(incidentId)}`),
+
+  investigateIncident: (incidentId: string) =>
+    request<{ incident: QueuedIncidentDetail; postmortem_id: string | null; interrupted: boolean }>(
+      `/api/incidents/active/${encodeURIComponent(incidentId)}/investigate`,
+      { method: "POST" }
+    ),
+
+  approveIncident: (incidentId: string, operator: string, comment: string, dryRun: boolean) =>
+    request<{ incident: QueuedIncidentDetail; execution: Record<string, unknown> | null; verification: Record<string, unknown> | null }>(
+      `/api/incidents/active/${encodeURIComponent(incidentId)}/approve`,
+      {
+        method: "POST",
+        body: JSON.stringify({ operator, comment, dry_run: dryRun }),
+      }
+    ),
+
+  rejectIncident: (incidentId: string, operator: string, comment: string) =>
+    request<{ incident: QueuedIncidentDetail }>(
+      `/api/incidents/active/${encodeURIComponent(incidentId)}/reject`,
+      {
+        method: "POST",
+        body: JSON.stringify({ operator, comment }),
+      }
+    ),
+
+  sendTestAlertmanagerWebhook: (alertname: string, service: string, severity: string, description: string, fingerprint: string) =>
+    request<{ received: number; results: Array<{ action: string; incident_id: string; alert_count: number }> }>(
+      "/api/webhooks/alertmanager",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          alerts: [
+            {
+              status: "firing",
+              labels: { alertname, service, severity },
+              annotations: { description },
+              fingerprint,
+            },
+          ],
+        }),
+      }
+    ),
+
+  getAgentMetrics: () => request<AgentRunMetrics>("/api/runs/metrics"),
+
+  // Simulator & legacy dashboard routes
   listIncidents: () => request<IncidentScenario[]>("/api/incidents"),
 
   createCustomIncident: (payload: {
@@ -84,10 +139,10 @@ export const api = {
       { method: "DELETE" }
     ),
 
-  searchRunbooks: (query: string, k = 3) =>
+  searchRunbooks: (query: string, k = 3, mode: "hybrid" | "bm25" | "tfidf" | "dense" = "hybrid") =>
     request<RagSearchResult[]>("/api/rag/search", {
       method: "POST",
-      body: JSON.stringify({ query, k }),
+      body: JSON.stringify({ query, k, mode }),
     }),
 
   listPostmortems: () => request<PostmortemSummary[]>("/api/postmortems"),

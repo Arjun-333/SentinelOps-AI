@@ -10,7 +10,7 @@ from langgraph.graph import END, StateGraph
 
 from app import db
 from app.agents.checkpointer import SQLiteCheckpointSaver
-from app.agents.llm import ainvoke_structured, get_llm_client
+from app.agents.llm import ainvoke_structured, estimate_cost_usd, extract_usage, get_llm_client
 from app.agents.schemas import DetectionOutput, RCAOutput, RemediationAction, ResolutionOutput
 from app.agents.state import AgentSwarmState
 from app.agents.tools import (
@@ -374,6 +374,8 @@ async def investigate_node(state: AgentSwarmState) -> Dict[str, Any]:
     source = state.get("source", "simulator")
     llm, model_name = get_llm_client()
     used_llm_tools = False
+    total_in_tokens = 0
+    total_out_tokens = 0
 
     if llm is not None and source != "simulator":
         try:
@@ -397,6 +399,9 @@ async def investigate_node(state: AgentSwarmState) -> Dict[str, Any]:
             ]
             for _ in range(3):
                 resp = await bound.ainvoke(messages)
+                in_tok, out_tok = extract_usage(resp)
+                total_in_tokens += in_tok
+                total_out_tokens += out_tok
                 messages.append(resp)
                 calls = getattr(resp, "tool_calls", None) or []
                 if not calls:
@@ -432,16 +437,18 @@ async def investigate_node(state: AgentSwarmState) -> Dict[str, Any]:
             tool_calls.append(git_res)
 
     latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
+    est_cost = estimate_cost_usd(model_name, total_in_tokens, total_out_tokens) if (total_in_tokens or total_out_tokens) else 0.0
+    used_llm_any = used_llm_tools or total_in_tokens > 0 or total_out_tokens > 0
     telemetry = _record_node_telemetry(
         state,
         {
             "node_name": "investigate",
-            "mode": "llm" if used_llm_tools else "tool",
-            "model": model_name if used_llm_tools else None,
+            "mode": "llm" if used_llm_any else "tool",
+            "model": model_name if used_llm_any else None,
             "latency_ms": latency_ms,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "est_cost_usd": 0.0,
+            "input_tokens": total_in_tokens,
+            "output_tokens": total_out_tokens,
+            "est_cost_usd": est_cost,
             "status": "ok",
             "error": None,
         },

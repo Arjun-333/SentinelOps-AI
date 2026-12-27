@@ -7,6 +7,7 @@ import {
   FileText,
   Info,
   Network,
+  ShieldCheck,
   Terminal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ import { TelemetryPanel } from "@/components/TelemetryPanel";
 import { VoiceAssistantCard } from "@/components/VoiceAssistantCard";
 import { SwarmCommsPanel } from "@/components/SwarmCommsPanel";
 import { LogsAndPostmortemPanel } from "@/components/LogsAndPostmortemPanel";
+import { LiveOpsPanel } from "@/components/LiveOpsPanel";
 import { RunbooksPanel } from "@/components/RunbooksPanel";
 import type {
   Alert,
@@ -422,6 +424,7 @@ export default function App() {
 
   const navItems = [
     { id: "dashboard", label: "OVERVIEW DECK", icon: <Activity /> },
+    { id: "liveops", label: "LIVE HITL OPS", icon: <ShieldCheck /> },
     { id: "agents", label: "AGENT NETWORK", icon: <Network /> },
     { id: "telemetry", label: "TELEMETRY LOGS", icon: <Terminal /> },
     { id: "postmortem", label: "INCIDENT AUDITS", icon: <FileText /> },
@@ -481,7 +484,7 @@ export default function App() {
         <section
           className={cn(
             "flex flex-col gap-4 transition-all duration-300 h-full min-h-0 overflow-hidden",
-            activeNavIndex === 0 || activeNavIndex === 2 ? "lg:col-span-3 flex" : "hidden"
+            activeNavIndex === 0 || activeNavIndex === 3 ? "lg:col-span-3 flex" : "hidden"
           )}
         >
           <TelemetryPanel
@@ -517,11 +520,21 @@ export default function App() {
           )}
         </section>
 
+        {/* Live HITL Ops Panel (real v3 multi-incident queue, tool calls & metrics) */}
+        <section
+          className={cn(
+            "grid grid-cols-1 lg:grid-cols-12 gap-4 transition-all duration-300 h-full min-h-0 overflow-hidden lg:col-span-12",
+            activeNavIndex === 1 ? "grid" : "hidden"
+          )}
+        >
+          <LiveOpsPanel />
+        </section>
+
         {/* Middle Panel: Swarm */}
         <section
           className={cn(
             "flex flex-col gap-4 transition-all duration-300 h-full min-h-0 overflow-hidden",
-            activeNavIndex === 0 ? "lg:col-span-5 flex" : activeNavIndex === 1 ? "lg:col-span-12 flex" : "hidden"
+            activeNavIndex === 0 ? "lg:col-span-5 flex" : activeNavIndex === 2 ? "lg:col-span-12 flex" : "hidden"
           )}
         >
           <SwarmCommsPanel
@@ -544,15 +557,15 @@ export default function App() {
             "flex flex-col gap-4 transition-all duration-300 h-full min-h-0 overflow-hidden",
             activeNavIndex === 0
               ? "lg:col-span-4 flex"
-              : activeNavIndex === 2
+              : activeNavIndex === 3
                 ? "lg:col-span-9 flex"
-                : activeNavIndex === 3
+                : activeNavIndex === 4
                   ? "lg:col-span-12 flex"
                   : "hidden"
           )}
         >
           <LogsAndPostmortemPanel
-            activeNavIndex={activeNavIndex}
+            activeNavIndex={activeNavIndex === 0 ? 0 : activeNavIndex - 1}
             alerts={alerts}
             logs={logs}
             swarmStatus={swarmStatus}
@@ -571,7 +584,7 @@ export default function App() {
         <section
           className={cn(
             "grid grid-cols-1 lg:grid-cols-12 gap-4 transition-all duration-300 h-full min-h-0 overflow-hidden lg:col-span-12",
-            activeNavIndex === 4 ? "grid" : "hidden"
+            activeNavIndex === 5 ? "grid" : "hidden"
           )}
         >
           <RunbooksPanel runbooks={runbooks} onRunbooksChange={setRunbooks} />
