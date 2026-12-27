@@ -1,0 +1,42 @@
+groups:
+  - name: sentinelops-demo-alerts
+    rules:
+      - alert: DemoServiceDbPoolExhausted
+        expr: db_pool_in_use / clamp_min(db_pool_max, 1) >= 0.85
+        for: 10s
+        labels:
+          severity: critical
+          service: sentinelops-demo-service
+        annotations:
+          summary: "PostgreSQL connection pool exhausted on demo-service"
+          description: "demo-service DB connection pool utilization exceeded 85% for 10s."
+
+      - alert: DemoServiceHighErrorRate
+        expr: 100 * (sum(rate(http_requests_total{endpoint="/api/pay",status=~"5.."}[30s])) / clamp_min(sum(rate(http_requests_total{endpoint="/api/pay"}[30s])), 0.001)) > 5
+        for: 10s
+        labels:
+          severity: critical
+          service: sentinelops-demo-service
+        annotations:
+          summary: "HTTP 5xx error spike on /api/pay"
+          description: "demo-service /api/pay error rate exceeded 5% for 10s."
+
+      - alert: DemoServiceHighLatency
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{endpoint="/api/pay"}[30s])) by (le)) > 0.5
+        for: 10s
+        labels:
+          severity: high
+          service: sentinelops-demo-service
+        annotations:
+          summary: "High p95 latency on /api/pay"
+          description: "demo-service /api/pay p95 latency exceeded 500ms for 10s."
+
+      - alert: DemoServiceDown
+        expr: up{job="sentinelops-demo-service"} == 0
+        for: 10s
+        labels:
+          severity: critical
+          service: sentinelops-demo-service
+        annotations:
+          summary: "demo-service is unreachable"
+          description: "Prometheus cannot scrape demo-service:8090."

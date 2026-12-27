@@ -19,6 +19,13 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 *.env
+!.env.example
+
+# SQLite runtime databases
+backend/data/*.db
+backend/data/*.db-wal
+backend/data/*.db-shm
+*.sqlite3
 
 # IDE / Editor files
 .vscode/
@@ -50,3 +57,4 @@ venv/
 .venv/
 pip-log.txt
 pip-delete-this-directory.txt
+.pytest_cache/

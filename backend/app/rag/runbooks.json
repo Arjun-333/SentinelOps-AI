@@ -3,43 +3,99 @@
         "id": "RUNBOOK_DB_LEAKS",
         "title": "SRE Troubleshooting Guide: Connection Pool Exhaustion and Leaks",
         "category": "Runbook",
-        "tags": ["database", "hikari", "postgres", "pool", "threads"],
-        "content": "Database connection exhaustion typically manifests as HikariPool timeouts, ConnectionTimeoutErrors, or PostgreSQL FATAL: remaining connection slots errors. This occurs when applications acquire connections from a pool but fail to return them, leading to pool starvation. When developing multithreaded workers, connections must be closed within the thread context. Ensure all connection allocation calls use try/finally blocks or context manager syntax (e.g. 'with db.get_connection() as conn:'). Inspect recent code changes for manual thread management where connections are instantiated but have no corresponding release closures."
+        "tags": ["database", "hikari", "postgres", "pool", "threads", "psycopg2"],
+        "content": "Database connection exhaustion manifests as HikariPool timeouts, psycopg2 PoolError connection pool exhausted, ConnectionTimeoutErrors, or PostgreSQL FATAL: remaining connection slots are reserved. This occurs when applications acquire connections from a pool without releasing them back. Always wrap allocations in try/finally or Python context managers (with pool.get_connection() as conn:). For immediate mitigation, terminate idle-in-transaction backends via pg_terminate_backend(pid), reset leaked pools, or restart the affected service."
     },
     {
         "id": "RUNBOOK_OOM_NODEJS",
         "title": "SRE Troubleshooting Guide: NodeJS/V8 Heap Out-of-Memory (ExitCode 137)",
         "category": "Runbook",
-        "tags": ["nodejs", "memory", "leak", "oom", "v8"],
-        "content": "V8 Heap Out-Of-Memory is characterized by logarithmic or step-ladder memory growth in container metrics until the runtime exits with OOMKilled status. This is commonly caused by global JavaScript variables, cache maps that do not enforce key expirations or size bounds, or heavy event listeners. SRE mitigation involves immediate rollback to the previous stable release. Permanent fix requires refactoring the in-memory cache to use external distributed caches (e.g., Redis with active Key Eviction TTLs) or utilizing a capped memory structure like lru-cache."
+        "tags": ["nodejs", "memory", "leak", "oom", "v8", "exitcode-137"],
+        "content": "V8 Heap Out-Of-Memory is characterized by step-ladder memory growth in container metrics until the kernel OOM killer terminates the process with ExitCode 137 (OOMKilled). Common causes include unbounded global caches, uncleaned event listeners, or accumulating closures. Mitigate immediately via container restart or rollback to the previous stable image. Permanent remediation requires bounded LRU caches or external Redis storage with active TTL expiration."
     },
     {
         "id": "RUNBOOK_K8S_DNS",
         "title": "SRE Troubleshooting Guide: Kubernetes Service DNS and Upstream Gateway Timeouts",
         "category": "Runbook",
-        "tags": ["kubernetes", "dns", "gateway", "nginx", "route"],
-        "content": "Nginx upstream connection timeouts (504 Gateway Timeout) occur when the API Gateway cannot resolve or connect to target backend microservices. Standard vectors: 1) CoreDNS resolution failure due to DNS caching or misconfigured service names. 2) Kubernetes NetworkPolicies blocking ingress/egress. 3) Hostname mismatches in Nginx configuration where local internal service names (e.g. service.namespace.svc.cluster.local) are incorrect. Verify that service hostnames match target endpoints and that CoreDNS is functioning by executing 'nslookup' inside a gateway debug container."
+        "tags": ["kubernetes", "dns", "gateway", "nginx", "route", "coredns", "504"],
+        "content": "Nginx upstream connection timeouts (HTTP 504 Gateway Timeout) occur when the API Gateway cannot resolve or reach target backend microservices. Primary causes: CoreDNS resolution failure or NXDOMAIN, NetworkPolicies blocking egress, or mismatched internal service hostnames (*.svc.cluster.local). Verify resolution using nslookup inside the gateway container and revert invalid upstream hostnames before reloading Nginx."
     },
     {
         "id": "RUNBOOK_ENV_CONFIG",
         "title": "SRE Troubleshooting Guide: Missing Deployment Configurations and KeyErrors",
         "category": "Runbook",
-        "tags": ["kubernetes", "config", "env", "helm", "crash"],
-        "content": "Immediate crashlooping on startup with KeyError or ValueError in environment variable lookup (e.g. os.environ['VAR']) indicates a desynchronization between code requirements and deployment templates. When adding mandatory settings, developers must update Helm values, Kubernetes ConfigMaps, or docker-compose manifests. Mitigation: Inject the missing environment key-value pairs directly in the Deployment specification, or update ConfigMaps and trigger a rolling update of the service."
+        "tags": ["kubernetes", "config", "env", "helm", "crashloopbackoff", "keyerror"],
+        "content": "Immediate CrashLoopBackOff on startup with KeyError or ValueError during os.environ lookup signals drift between code expectations and deployment manifests (Helm values, ConfigMaps, Secrets, docker-compose env). Mitigation: inject the missing key-value pair into the Deployment/ConfigMap and roll out the pods. Prevent recurrence with startup config schema validation (e.g. Pydantic Settings) in CI."
     },
     {
         "id": "RUNBOOK_DISK_FULL",
         "title": "SRE Troubleshooting Guide: Volume Space Exhaustion and Audit Logging",
         "category": "Runbook",
-        "tags": ["disk", "logs", "volume", "rotation", "ioerror"],
-        "content": "Disk space exhaustion (Errno 28 No space left on device) blocks writes and crashes logging and transaction queues. Causes include: 1) LOG_LEVEL set to DEBUG in production, which floods systems with heavy payloads. 2) Disabled log rotation (e.g., logrotate, custom handlers). SRE resolution: Truncate large raw log files instantly via 'echo > /var/log/audit.log', check logrotate configuration, and adjust LOG_LEVEL to INFO or WARN."
+        "tags": ["disk", "logs", "volume", "rotation", "ioerror", "enospc"],
+        "content": "Disk space exhaustion (Errno 28 No space left on device / ENOSPC) blocks database WAL writes and crashes logging pipelines. Common causes: LOG_LEVEL set to DEBUG in production, disabled logrotate, or orphaned container layers. Mitigate by truncating oversized logs (truncate -s 0 /var/log/audit.log), switching LOG_LEVEL back to INFO, re-enabling log rotation, and alerting at 80% capacity."
+    },
+    {
+        "id": "RUNBOOK_PG_DEADLOCK",
+        "title": "SRE Troubleshooting Guide: PostgreSQL Deadlocks and Lock Wait Queues",
+        "category": "Runbook",
+        "tags": ["postgres", "deadlock", "locks", "transactions", "sql"],
+        "content": "PostgreSQL ERROR 40P01 deadlock detected and rising lock wait latency occur when concurrent transactions acquire row locks in inconsistent order. Inspect pg_locks joined with pg_stat_activity to locate blocking PIDs. Mitigate by cancelling long-running blocker queries and adding statement_timeout/lock_timeout. Permanent fix: enforce deterministic row ordering in multi-row UPDATE statements and keep transactions short."
+    },
+    {
+        "id": "RUNBOOK_REDIS_EVICTION",
+        "title": "SRE Troubleshooting Guide: Redis Maxmemory OOM and Cache Eviction Storms",
+        "category": "Runbook",
+        "tags": ["redis", "cache", "maxmemory", "eviction", "oom"],
+        "content": "Redis OOM command not allowed when used memory > maxmemory triggers write failures and cache stampedes that overload the primary database. Check INFO memory and evicted_keys metrics. Mitigate by identifying large keys with redis-cli --bigkeys, applying TTL policies (volatile-lru or allkeys-lru), and scaling memory limits or sharding hot keyspaces."
+    },
+    {
+        "id": "RUNBOOK_TLS_EXPIRY",
+        "title": "SRE Troubleshooting Guide: Expired TLS Certificates and Handshake Failures",
+        "category": "Runbook",
+        "tags": ["tls", "ssl", "certificate", "https", "x509", "ingress"],
+        "content": "Sudden global HTTPS failures with x509: certificate has expired or SSL_ERROR_EXPIRED_CERT_ALERT indicate cert-manager renewal failure or missed manual rotation. Verify expiration with openssl s_client -connect host:443. Mitigate by renewing the certificate via ACME/cert-manager and forcing an ingress secret reload. Add Prometheus probe_ssl_earliest_cert_expiry alerts at 14 days."
+    },
+    {
+        "id": "RUNBOOK_KAFKA_LAG",
+        "title": "SRE Troubleshooting Guide: Kafka Consumer Group Lag and Rebalance Storms",
+        "category": "Runbook",
+        "tags": ["kafka", "consumer", "lag", "rebalance", "queue"],
+        "content": "Rising Kafka consumer lag slows asynchronous processing and triggers repeated group rebalances when max.poll.interval.ms is exceeded. Check kafka-consumer-groups --describe for stuck partitions or slow downstream calls. Mitigate by scaling consumer replicas (up to partition count), increasing poll interval conservatively, and batching slow downstream writes."
+    },
+    {
+        "id": "RUNBOOK_RATE_LIMIT_CASCADE",
+        "title": "SRE Troubleshooting Guide: Retry Storms and Upstream Rate-Limit Cascades",
+        "category": "Runbook",
+        "tags": ["429", "retry", "circuit-breaker", "backoff", "latency", "cascade"],
+        "content": "Aggressive client retries without exponential backoff and jitter amplify minor slowdowns into full outages and HTTP 429 Too Many Requests cascades. Symptoms include sudden CPU saturation, duplicated requests, and rising upstream p99 latency. Mitigate by enabling circuit breakers, shedding non-critical traffic, enforcing bounded retry budgets, and restarting saturated workers."
+    },
+    {
+        "id": "RUNBOOK_CPU_THROTTLING",
+        "title": "SRE Troubleshooting Guide: Container CPU CFS Throttling and Tail Latency",
+        "category": "Runbook",
+        "tags": ["cpu", "throttling", "cfs", "latency", "cgroup", "p99"],
+        "content": "High p99 latency with seemingly low average CPU utilization often stems from Kubernetes CPU limit CFS quota throttling (container_cpu_cfs_throttled_periods_total). Multi-threaded runtimes burst through quota early in each 100ms period and stall. Mitigate by raising or removing restrictive CPU limits while retaining memory limits, and profiling hot loops or synchronous blocking calls."
+    },
+    {
+        "id": "RUNBOOK_BAD_CANARY",
+        "title": "SRE Troubleshooting Guide: HTTP 5xx Error Spike After Canary Deployment",
+        "category": "Runbook",
+        "tags": ["500", "5xx", "deployment", "canary", "rollback", "error-rate"],
+        "content": "A sudden HTTP 500/503 error rate spike immediately following a rollout usually points to a regression in the newly deployed commit, unhandled exception, or incompatible schema migration. Compare error timestamps against recent git commits and deployment versions. Mitigate by rolling back traffic to the previous known-good revision (git revert or restart stable image) and verifying error rate returns below SLO."
+    },
+    {
+        "id": "RUNBOOK_PYTHON_ASYNC_BLOCK",
+        "title": "SRE Troubleshooting Guide: FastAPI Event Loop Blocking and Healthcheck Timeouts",
+        "category": "Runbook",
+        "tags": ["python", "fastapi", "asyncio", "event-loop", "timeout", "latency"],
+        "content": "When async Python services (FastAPI/uvicorn) exhibit stalled /health probes and spiky latency across unrelated endpoints, check for synchronous blocking calls (requests, sync SDK invoke, heavy CPU, time.sleep) inside async def handlers. Convert blocking I/O to async equivalents (httpx.AsyncClient, ainvoke) or offload sync code via asyncio.to_thread."
     },
     {
         "id": "HISTORICAL_INCIDENT_892",
         "title": "Incident #892 Postmortem: Payment Gateway Threadpool Leak",
         "category": "Historical Incident",
         "tags": ["database", "payment-service", "leak", "hikari"],
-        "content": "Outage Summary: The payment-service crashed under high load, returning 504 gateway errors. Investigation revealed HikariPool-1 was starved. Root Cause: Commit a8e92c introduced a concurrent payment executor. Connections were requested inside the thread scope but weren't closed because the handler caught an exception and bypassed conn.close(). Fix: Wrapped the thread context in a try/finally block ensuring 'conn.close()' runs in all execution outcomes."
+        "content": "Outage Summary: The payment-service crashed under high load, returning 504 gateway errors. Investigation revealed HikariPool-1 was starved. Root Cause: Commit a8e92c introduced a concurrent payment executor. Connections were requested inside the thread scope but weren't closed because the handler caught an exception and bypassed conn.close(). Fix: Wrapped the thread context in a try/finally block ensuring conn.close() runs in all execution outcomes."
     },
     {
         "id": "HISTORICAL_INCIDENT_412",

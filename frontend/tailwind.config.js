@@ -8,29 +8,29 @@ export default {
     extend: {
       colors: {
         cyber: {
-          bg: "#080c14",
-          card: "rgba(13, 20, 35, 0.45)",
-          border: "rgba(255, 255, 255, 0.06)",
-          activeBorder: "rgba(59, 130, 246, 0.4)",
-          green: "#10b981",
-          amber: "#f59e0b",
-          red: "#ef4444",
-          blue: "#3b82f6",
-          purple: "#8b5cf6"
-        }
+          bg: "var(--cyber-bg)",
+          card: "var(--glass-bg)",
+          border: "var(--cyber-border)",
+          activeBorder: "var(--threat-border)",
+          green: "var(--cyber-green)",
+          amber: "var(--cyber-amber)",
+          red: "var(--cyber-red)",
+          blue: "var(--cyber-blue)",
+          purple: "var(--cyber-purple)",
+        },
       },
       boxShadow: {
-        'glow-green': '0 0 15px rgba(16, 185, 129, 0.25)',
-        'glow-amber': '0 0 15px rgba(245, 158, 11, 0.25)',
-        'glow-red': '0 0 15px rgba(239, 68, 68, 0.35)',
-        'glow-blue': '0 0 15px rgba(59, 130, 246, 0.25)',
-        'glow-purple': '0 0 15px rgba(139, 92, 246, 0.25)',
+        "glow-green": "0 0 15px var(--threat-primary-glow)",
+        "glow-amber": "0 0 15px rgba(245, 158, 11, 0.25)",
+        "glow-red": "0 0 15px rgba(239, 68, 68, 0.35)",
+        "glow-blue": "0 0 15px var(--threat-primary-glow)",
+        "glow-purple": "0 0 15px var(--threat-primary-glow)",
       },
       fontFamily: {
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
-        sans: ['Inter', 'Outfit', 'sans-serif'],
-      }
+        mono: ["var(--theme-font-mono)", "JetBrains Mono", "Fira Code", "monospace"],
+        sans: ["var(--theme-font)", "Inter", "Outfit", "sans-serif"],
+      },
     },
   },
   plugins: [],
-}
+};

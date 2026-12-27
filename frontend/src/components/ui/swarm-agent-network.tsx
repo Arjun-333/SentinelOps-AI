@@ -168,10 +168,10 @@ export const SwarmAgentNetwork: React.FC<{ isThreat?: boolean; activeAgentName?:
   const activeNode = nodes.find((n) => n.id === selectedNode) || nodes[0];
 
   return (
-    <div className="w-full h-full grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch min-h-[300px]">
+    <div className="w-full h-full grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch min-h-0">
 
       {/* Interactive Topology Graph Map */}
-      <div className="md:col-span-8 relative border border-white/[0.04] bg-black/40 rounded-xl overflow-hidden min-h-[250px] flex items-center justify-center">
+      <div className="md:col-span-8 relative border border-white/[0.04] bg-black/40 rounded-xl overflow-hidden min-h-[160px] flex items-center justify-center">
 
         {/* Animated grid radar rings */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -330,7 +330,7 @@ export const SwarmAgentNetwork: React.FC<{ isThreat?: boolean; activeAgentName?:
       </div>
 
       {/* Selected Agent Metrics Telemetry Sidebar & LLMOps Inspector */}
-      <div className="md:col-span-4 flex flex-col p-3 border border-white/[0.04] bg-black/60 rounded-xl font-mono text-xs overflow-y-auto max-h-[300px] md:max-h-none">
+      <div className="md:col-span-4 flex flex-col p-3 border border-white/[0.04] bg-black/60 rounded-xl font-mono text-xs overflow-y-auto min-h-0">
 
         {/* Header Node Info */}
         <div className="flex justify-between items-start border-b border-white/[0.04] pb-1.5 flex-shrink-0">

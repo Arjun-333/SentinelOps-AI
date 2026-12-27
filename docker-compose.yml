@@ -1,0 +1,97 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080
+      - SENTINELOPS_DB_PATH=/app/data/sentinelops.db
+      - PROMETHEUS_URL=http://prometheus:9090
+      - DEMO_SERVICE_URL=http://demo-service:8090
+      - ALLOWLISTED_DOCKER_CONTAINERS=sentinelops-demo-service
+    volumes:
+      - sentinelops-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "8001:8000"
+    depends_on:
+      - prometheus
+      - demo-service
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+  # -------------------------------------------------------------------------
+  # Real Observability Lab (non-conflicting ports with local services)
+  # -------------------------------------------------------------------------
+  lab-postgres:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=demo
+      - POSTGRES_PASSWORD=demo
+      - POSTGRES_DB=payments
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d payments"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  demo-service:
+    container_name: sentinelops-demo-service
+    build:
+      context: ./lab/demo_service
+    environment:
+      - DATABASE_URL=postgresql://demo:demo@lab-postgres:5432/payments
+      - DB_POOL_MAX=8
+    depends_on:
+      lab-postgres:
+        condition: service_healthy
+    ports:
+      - "8090:8090"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./lab/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./lab/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on:
+      - demo-service
+    ports:
+      - "9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    volumes:
+      - ./lab/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    depends_on:
+      - backend
+    ports:
+      - "9093:9093"
+
+  traffic-gen:
+    image: curlimages/curl:8.10.1
+    depends_on:
+      - demo-service
+    command: ["sh", "-c", "while true; do curl -s http://demo-service:8090/api/pay >/dev/null || true; sleep 1; done"]
+    restart: unless-stopped
+
+volumes:
+  sentinelops-data:

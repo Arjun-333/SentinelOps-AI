@@ -1,0 +1,170 @@
+[
+  {
+    "id": "E01",
+    "category": "exact_code",
+    "query": "psycopg2 PoolError connection pool exhausted remaining connection slots",
+    "expected": ["RUNBOOK_DB_LEAKS"]
+  },
+  {
+    "id": "E02",
+    "category": "paraphrase",
+    "query": "checkout workers hang waiting for a free database socket after batch job",
+    "expected": ["RUNBOOK_DB_LEAKS", "HISTORICAL_INCIDENT_892"]
+  },
+  {
+    "id": "E03",
+    "category": "exact_code",
+    "query": "HikariPool-1 timeout payment-service threads leaking connections",
+    "expected": ["RUNBOOK_DB_LEAKS", "HISTORICAL_INCIDENT_892"]
+  },
+  {
+    "id": "E04",
+    "category": "exact_code",
+    "query": "container terminated with ExitCode 137 OOMKilled V8 heap",
+    "expected": ["RUNBOOK_OOM_NODEJS"]
+  },
+  {
+    "id": "E05",
+    "category": "paraphrase",
+    "query": "auth service RAM climbs steadily every hour until Kubernetes kills the pod",
+    "expected": ["RUNBOOK_OOM_NODEJS", "HISTORICAL_INCIDENT_412"]
+  },
+  {
+    "id": "E06",
+    "category": "paraphrase",
+    "query": "JWT tokens cached forever in an unbounded JavaScript dictionary",
+    "expected": ["HISTORICAL_INCIDENT_412", "RUNBOOK_OOM_NODEJS"]
+  },
+  {
+    "id": "E07",
+    "category": "exact_code",
+    "query": "Nginx 504 Gateway Timeout NXDOMAIN svc.cluster.local",
+    "expected": ["RUNBOOK_K8S_DNS"]
+  },
+  {
+    "id": "E08",
+    "category": "paraphrase",
+    "query": "gateway cannot resolve internal microservice hostname after route change",
+    "expected": ["RUNBOOK_K8S_DNS"]
+  },
+  {
+    "id": "E09",
+    "category": "exact_code",
+    "query": "CrashLoopBackOff KeyError os.environ missing Helm ConfigMap",
+    "expected": ["RUNBOOK_ENV_CONFIG"]
+  },
+  {
+    "id": "E10",
+    "category": "paraphrase",
+    "query": "newly deployed pod crashes immediately at startup expecting a secret variable",
+    "expected": ["RUNBOOK_ENV_CONFIG"]
+  },
+  {
+    "id": "E11",
+    "category": "exact_code",
+    "query": "Errno 28 No space left on device ENOSPC audit.log",
+    "expected": ["RUNBOOK_DISK_FULL"]
+  },
+  {
+    "id": "E12",
+    "category": "paraphrase",
+    "query": "node storage completely filled because verbose debug logging never rotated",
+    "expected": ["RUNBOOK_DISK_FULL"]
+  },
+  {
+    "id": "E13",
+    "category": "exact_code",
+    "query": "PostgreSQL ERROR 40P01 deadlock detected pg_locks",
+    "expected": ["RUNBOOK_PG_DEADLOCK"]
+  },
+  {
+    "id": "E14",
+    "category": "paraphrase",
+    "query": "two concurrent SQL updates block each other waiting on row locks forever",
+    "expected": ["RUNBOOK_PG_DEADLOCK"]
+  },
+  {
+    "id": "E15",
+    "category": "exact_code",
+    "query": "Redis OOM command not allowed maxmemory evicted_keys",
+    "expected": ["RUNBOOK_REDIS_EVICTION"]
+  },
+  {
+    "id": "E16",
+    "category": "paraphrase",
+    "query": "cache starts dropping hot entries and slamming the primary database",
+    "expected": ["RUNBOOK_REDIS_EVICTION"]
+  },
+  {
+    "id": "E17",
+    "category": "exact_code",
+    "query": "x509 certificate has expired SSL_ERROR_EXPIRED_CERT_ALERT ingress",
+    "expected": ["RUNBOOK_TLS_EXPIRY"]
+  },
+  {
+    "id": "E18",
+    "category": "paraphrase",
+    "query": "browsers refuse HTTPS connections because cert-manager failed to renew",
+    "expected": ["RUNBOOK_TLS_EXPIRY"]
+  },
+  {
+    "id": "E19",
+    "category": "exact_code",
+    "query": "Kafka consumer lag max.poll.interval.ms rebalance storm",
+    "expected": ["RUNBOOK_KAFKA_LAG"]
+  },
+  {
+    "id": "E20",
+    "category": "paraphrase",
+    "query": "async event queue falling behind as workers keep leaving the group",
+    "expected": ["RUNBOOK_KAFKA_LAG"]
+  },
+  {
+    "id": "E21",
+    "category": "exact_code",
+    "query": "HTTP 429 Too Many Requests retry storm circuit breaker",
+    "expected": ["RUNBOOK_RATE_LIMIT_CASCADE"]
+  },
+  {
+    "id": "E22",
+    "category": "paraphrase",
+    "query": "clients aggressively retrying a slow endpoint amplify traffic into a full outage",
+    "expected": ["RUNBOOK_RATE_LIMIT_CASCADE"]
+  },
+  {
+    "id": "E23",
+    "category": "exact_code",
+    "query": "container_cpu_cfs_throttled_periods_total high p99 latency cgroup quota",
+    "expected": ["RUNBOOK_CPU_THROTTLING"]
+  },
+  {
+    "id": "E24",
+    "category": "paraphrase",
+    "query": "tail latency spikes even though average processor usage looks low",
+    "expected": ["RUNBOOK_CPU_THROTTLING"]
+  },
+  {
+    "id": "E25",
+    "category": "exact_code",
+    "query": "HTTP 500 503 error rate spike after canary deployment rollback",
+    "expected": ["RUNBOOK_BAD_CANARY"]
+  },
+  {
+    "id": "E26",
+    "category": "paraphrase",
+    "query": "brand new release starts throwing unhandled exceptions right after rollout",
+    "expected": ["RUNBOOK_BAD_CANARY"]
+  },
+  {
+    "id": "E27",
+    "category": "exact_code",
+    "query": "FastAPI uvicorn event loop blocked synchronous requests health timeout",
+    "expected": ["RUNBOOK_PYTHON_ASYNC_BLOCK"]
+  },
+  {
+    "id": "E28",
+    "category": "paraphrase",
+    "query": "unrelated Python API endpoints freeze whenever an LLM SDK call runs",
+    "expected": ["RUNBOOK_PYTHON_ASYNC_BLOCK"]
+  }
+]

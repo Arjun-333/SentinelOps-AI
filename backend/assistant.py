@@ -1,11 +1,15 @@
-# backend/assistant.py
-import os
 import json
-from fastapi import APIRouter, Request
+import re
+from typing import Any, Dict, List, Optional
 
-router = APIRouter(prefix="/assistant")
+from fastapi import APIRouter
 
-# Whitelist of intents that the front‑end may request
+from app.agents.llm import extract_text, get_llm_client
+from app.schemas import AssistantInterpretRequest, AssistantQueryRequest
+from app.simulator.incidents import INCIDENT_SCENARIOS
+
+router = APIRouter(prefix="/assistant", tags=["assistant"])
+
 COMMAND_WHITELIST = {
     "inject_crash": {"fn": "trigger_incident", "params": ["incident_id"]},
     "deploy_swarm": {"fn": "trigger_swarm", "params": []},
@@ -13,116 +17,111 @@ COMMAND_WHITELIST = {
     "status_report": {"fn": "fetch_status", "params": []},
 }
 
-def get_llm():
-    openai_key = os.getenv("OPENAI_API_KEY")
-    gemini_key = os.getenv("GEMINI_API_KEY")
-    
-    if openai_key:
-        try:
-            from langchain_openai import ChatOpenAI
-            return ChatOpenAI(model="gpt-4o-mini", temperature=0.0, api_key=openai_key)
-        except Exception:
-            pass
-            
-    if gemini_key:
-        try:
-            from langchain_google_genai import ChatGoogleGenAI
-            return ChatGoogleGenAI(model="gemini-1.5-flash", temperature=0.0, google_api_key=gemini_key)
-        except Exception:
-            pass
-            
-    return None
 
-def parse_intent(response_text: str):
-    """Expect the LLM to output a JSON object like:
-       {"intent": "inject_crash", "params": {"incident_id": "DB_EXHAUST"}}
-       If parsing fails we mark the intent as unknown.
-    """
+def parse_intent(response_text: str) -> Dict[str, Any]:
+    text = response_text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
     try:
-        text = response_text.strip()
-        if text.startswith("```json"):
-            text = text[7:]
-        if text.endswith("```"):
-            text = text[:-3]
-        text = text.strip()
-        return json.loads(text)
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else {"intent": "unknown", "params": {}}
     except Exception:
         return {"intent": "unknown", "params": {}}
 
-def heuristic_interpret(transcript: str) -> dict:
-    t = transcript.lower()
-    if "inject" in t or "trigger" in t or "crash" in t or "simulate" in t:
+
+def heuristic_interpret(transcript: str, available_incidents: Optional[List[str]] = None) -> Dict[str, Any]:
+    t = transcript.lower().strip()
+    valid_ids = available_incidents or list(INCIDENT_SCENARIOS.keys())
+
+    if any(k in t for k in ("inject", "trigger", "crash", "simulate", "outage", "fault", "crush", "tigger")):
         incident_id = "DB_CONNECTION_EXHAUSTION"
-        if "memory" in t or "leak" in t or "auth" in t:
+        if any(k in t for k in ("memory", "leak", "auth", "oom")):
             incident_id = "AUTH_SERVICE_MEMORY_LEAK"
-        elif "gateway" in t or "timeout" in t or "api" in t:
+        elif any(k in t for k in ("gateway", "timeout", "nginx", "dns")):
             incident_id = "API_GATEWAY_TIMEOUT"
-        elif "env" in t or "config" in t or "missing" in t:
+        elif any(k in t for k in ("env", "config", "missing", "redis")):
             incident_id = "MISSING_ENV_CONFIG"
-        elif "disk" in t or "space" in t or "logger" in t or "exhaust" in t:
+        elif any(k in t for k in ("disk", "space", "logger", "log")):
             incident_id = "DISK_SPACE_EXHAUSTION_LOGGER"
-        return {"intent": "inject_crash", "params": {"incident_id": incident_id}}
-    elif "deploy" in t or "swarm" in t or "analyze" in t:
-        return {"intent": "deploy_swarm", "params": {}}
-    elif "resolve" in t or "remedy" in t or "rollback" in t or "restart" in t:
-        return {"intent": "resolve_incident", "params": {}}
-    elif "status" in t or "report" in t or "brief" in t:
-        return {"intent": "status_report", "params": {}}
-    return {"intent": "unknown", "params": {}}
+        for candidate in valid_ids:
+            if candidate.lower().replace("_", " ") in t or candidate.lower() in t:
+                incident_id = candidate
+                break
+        return {"intent": "inject_crash", "params": {"incident_id": incident_id}, "mode": "fallback"}
+
+    if any(k in t for k in ("deploy", "swarm", "analyze", "inspect", "diagnostic", "debug", "storm")):
+        return {"intent": "deploy_swarm", "params": {}, "mode": "fallback"}
+
+    if any(k in t for k in ("resolve", "remedy", "rollback", "restart", "fix", "recover", "clear", "reboot")):
+        return {"intent": "resolve_incident", "params": {}, "mode": "fallback"}
+
+    if any(k in t for k in ("status", "report", "brief", "explain", "update", "detail")):
+        return {"intent": "status_report", "params": {}, "mode": "fallback"}
+
+    return {"intent": "unknown", "params": {}, "mode": "fallback"}
+
 
 @router.post("/interpret")
-async def interpret(request: Request):
-    data = await request.json()
-    transcript = data.get("transcript", "")
-
-    llm = get_llm()
+async def interpret(payload: AssistantInterpretRequest):
+    allowed_incidents = payload.available_incidents or list(INCIDENT_SCENARIOS.keys())
+    llm, model_name = get_llm_client()
     if llm:
         try:
             prompt = (
-                "You are a helpful SRE assistant. Return a JSON object with an 'intent' key and a 'params' dict.\n"
-                f"Whitelist of allowed intents: {list(COMMAND_WHITELIST.keys())}\n"
-                "Allowed incident IDs for inject_crash: ['DB_CONNECTION_EXHAUSTION', 'AUTH_SERVICE_MEMORY_LEAK', 'API_GATEWAY_TIMEOUT', 'MISSING_ENV_CONFIG', 'DISK_SPACE_EXHAUSTION_LOGGER']\n"
-                f"Voice Transcript: '{transcript}'"
+                "You are an SRE voice command parser. Return ONLY a JSON object with keys 'intent' and 'params'.\n"
+                f"Allowed intents: {list(COMMAND_WHITELIST.keys()) + ['unknown']}\n"
+                f"Allowed incident_id values for inject_crash: {allowed_incidents}\n"
+                f"Active incident currently running: {payload.active_incident_id or 'none'}\n"
+                f"Voice transcript: {json.dumps(payload.transcript)}"
             )
-            response = llm.invoke(prompt)
-            parsed = parse_intent(response.content)
-            
+            response = await llm.ainvoke(prompt)
+            parsed = parse_intent(extract_text(response.content))
             intent = parsed.get("intent")
             if intent in COMMAND_WHITELIST:
-                return {"intent": intent, "params": parsed.get("params", {})}
+                params = parsed.get("params") if isinstance(parsed.get("params"), dict) else {}
+                return {"intent": intent, "params": params, "mode": "llm", "model": model_name}
+            if intent == "unknown":
+                return {"intent": "unknown", "params": {}, "mode": "llm", "model": model_name}
         except Exception:
             pass
-            
-    # Fallback to local heuristic parsing
-    return heuristic_interpret(transcript)
+
+    return heuristic_interpret(payload.transcript, allowed_incidents)
+
 
 @router.post("/query")
-async def query(request: Request):
-    data = await request.json()
-    question = data.get("question", "")
-    
-    llm = get_llm()
+async def query(payload: AssistantQueryRequest):
+    question = payload.question
+    llm, model_name = get_llm_client()
     if llm:
         try:
-            prompt = f"You are a concise SRE assistant. Answer the question in plain English without disclosing secrets. Question: {question}"
-            response = llm.invoke(prompt)
-            return {"answer": response.content}
-        except Exception as e:
-            return {"answer": f"Error running LLM query: {str(e)}"}
-            
-    # Smart local conversational dialog fallbacks
+            context = ""
+            if payload.active_incident:
+                context += f"\nActive incident: {json.dumps({'id': payload.active_incident.get('id'), 'name': payload.active_incident.get('name'), 'service': payload.active_incident.get('service'), 'severity': payload.active_incident.get('severity')})}"
+            if payload.metrics_summary:
+                context += f"\nCurrent metrics summary: {json.dumps(payload.metrics_summary)}"
+            prompt = (
+                "You are Sentinel, a concise SRE command-center assistant. "
+                "Answer in 1-3 plain sentences without markdown symbols or secrets."
+                f"{context}\nQuestion: {question}"
+            )
+            response = await llm.ainvoke(prompt)
+            return {"answer": extract_text(response.content).strip(), "mode": "llm", "model": model_name}
+        except Exception:
+            pass
+
     q = question.lower()
     if "your name" in q or "who are you" in q:
-        return {"answer": "I am Sentinel, your Site Reliability Swarm coordinator. I am built to monitor and resolve infrastructure anomalies."}
-    elif "hello" in q or "hi" in q or "hey" in q:
-        return {"answer": "Hello. Operations uplink is nominal. How can I assist you with the cluster today?"}
-    elif "shut you up" in q or "quiet" in q or "silence" in q or "mute" in q:
-        return {"answer": "You can mute my voice by clicking the speaker icon in the SRE Professional Voice panel, or say 'suspend voice' to disconnect my listener."}
+        answer = "I am Sentinel, your Site Reliability Swarm coordinator."
+    elif any(k in q for k in ("hello", "hi", "hey")):
+        answer = "Hello. Operations uplink is nominal. How can I assist with the cluster today?"
+    elif any(k in q for k in ("shut you up", "quiet", "silence", "mute")):
+        answer = "Click the speaker icon in the SRE Voice panel to mute speech synthesis."
     elif "arjun" in q:
-        return {"answer": "Arjun R is the lead systems architect of the SentinelOps AI platform."}
-    elif "theme" in q:
-        return {"answer": "I support five operational themes: Cyber Obsidian, Nebula Abyss, Crimson Protocol, Matrix Code, and Solar Flare. You can change them in the visual settings."}
-    elif "how are you" in q:
-        return {"answer": "My cores are running at nominal temperatures. All diagnostic sub-systems are operating at maximum capacity."}
-        
-    return {"answer": "Voice instruction logged. SRE command center standing by."}
+        answer = "Arjun R is the creator of the SentinelOps AI platform."
+    elif payload.active_incident and any(k in q for k in ("what", "incident", "wrong", "happening", "status")):
+        inc = payload.active_incident
+        answer = f"Active {inc.get('severity', 'CRITICAL')} incident: {inc.get('name')} on {inc.get('service')}."
+    else:
+        answer = "Voice instruction logged. SRE command center is standing by."
+    return {"answer": answer, "mode": "fallback"}
